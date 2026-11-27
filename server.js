@@ -31,23 +31,36 @@ app.post("/api/chat", async (req, res) => {
       });
     }
 
-    if (!process.env.OPENAI_API_KEY) {
+    if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
-        error: "OPENAI_API_KEY is not configured"
+        error: "GEMINI_API_KEY is not configured"
       });
     }
 
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL,
-        input: message
-      })
-    });
+    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": process.env.GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: message
+                }
+              ]
+            }
+          ]
+        })
+      }
+    );
 
     const data = await response.json();
 
@@ -55,8 +68,11 @@ app.post("/api/chat", async (req, res) => {
       return res.status(response.status).json(data);
     }
 
+    const answer =
+      data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
     res.json({
-      answer: data.output_text || ""
+      answer
     });
 
   } catch (error) {
